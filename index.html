@@ -287,11 +287,14 @@
       const when = new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       parts.push({ h: 80, draw(ctx, y) {
         ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = '34px "MyHand2", Caveat, cursive';
-        ctx.fillText(`♥ a note for ${forName || 'you'} ♥`, W / 2, y + 4);
-        // date line, same handwriting as the title
-        ctx.font = '26px "MyHand2", Caveat, cursive';
-        ctx.fillText(who ? `from ${who} · ${when}` : when, W / 2, y + 39);
+        // header uses the font picked in the Write tab, shrunk if needed so it fits the paper
+        const face = `"${$('fontSel').value}", "Patrick Hand", cursive`;
+        const fit = (text, size, yy) => {
+          do { ctx.font = `${size}px ${face}`; } while (ctx.measureText(text).width > W - pad * 2 && --size > 14);
+          ctx.fillText(text, W / 2, yy);
+        };
+        fit(`♥ a note for ${forName || 'you'} ♥`, 34, y + 4);
+        fit(who ? `from ${who} · ${when}` : when, 26, y + 39);
         ctx.fillRect(pad, y + 74, W - pad * 2, 3);
       }});
     }
