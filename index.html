@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Love Printer">
+<meta name="theme-color" content="#fff4f4">
+<title>Love Printer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fff4f4; --card: #ffffff; --ink: #2b1d22; --muted: #8a6f78;
+    --accent: #e8506f; --accent-soft: #ffd9e1; --line: #f0d3da;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 460px; margin: 0 auto; padding: 16px 16px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  h1 { font-family: Caveat, cursive; font-size: 34px; margin: 0; color: var(--accent); }
+  .iconbtn { border: 0; background: var(--card); border-radius: 12px; width: 42px; height: 42px;
+    font-size: 20px; box-shadow: 0 1px 3px #0001; cursor: pointer; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--accent-soft);
+    border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+  .tabs button { border: 0; background: transparent; padding: 10px; border-radius: 11px;
+    font-weight: 600; color: var(--muted); font-size: 15px; cursor: pointer; }
+  .tabs button.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px #0002; }
+  .paper { background: #fff; border-radius: 6px; box-shadow: 0 2px 10px #e8506f22;
+    border: 1px solid var(--line); overflow: hidden; }
+  #drawCanvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
+  .chip { border: 1px solid var(--line); background: var(--card); padding: 8px 12px;
+    border-radius: 999px; font-size: 14px; cursor: pointer; color: var(--ink); }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .dot { display: inline-block; background: var(--ink); border-radius: 50%; vertical-align: middle; }
+  .spacer { flex: 1; }
+  textarea { width: 100%; min-height: 180px; border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px; font: 20px/1.35 "Patrick Hand", cursive; resize: vertical; background: #fff; color: var(--ink); }
+  label.row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); margin: 8px 0; }
+  label.row input[type=range] { flex: 1; accent-color: var(--accent); }
+  select, input[type=text] { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+    font-size: 15px; background: #fff; color: var(--ink); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+  .preview-wrap { background: repeating-linear-gradient(45deg, #fbe7ec, #fbe7ec 8px, #fff4f4 8px, #fff4f4 16px);
+    padding: 12px; border-radius: 12px; }
+  #preview { display: block; width: 100%; image-rendering: pixelated; background: #fff;
+    box-shadow: 0 2px 6px #0002; }
+  .send { width: 100%; margin-top: 14px; border: 0; background: var(--accent); color: #fff;
+    font-size: 18px; font-weight: 700; padding: 16px; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 4px 14px #e8506f55; }
+  .send:disabled { opacity: .6; }
+  .status { text-align: center; min-height: 22px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .status.ok { color: #2f8f5b; } .status.err { color: #c0392b; }
+  .hidden { display: none !important; }
+  dialog { border: 0; border-radius: 18px; padding: 20px; width: min(420px, calc(100vw - 32px)); }
+  dialog::backdrop { background: #2b1d2266; }
+  dialog label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  dialog input[type=text] { width: 100%; }
+  .small { font-size: 12px; color: var(--muted); }
+  .row2 { display: flex; gap: 8px; margin-top: 16px; }
+  .row2 button { flex: 1; }
+  .linkbtn { background: none; border: 0; color: var(--accent); font-size: 13px; padding: 4px 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>love printer ♥</h1>
+    <button class="iconbtn" id="settingsBtn" aria-label="Settings">⚙️</button>
+  </header>
+
+  <div class="tabs">
+    <button id="tabDraw" class="on">✏️ Draw</button>
+    <button id="tabType">💌 Write</button>
+  </div>
+
+  <!-- DRAW -->
+  <section id="drawPane">
+    <div class="paper"><canvas id="drawCanvas" width="384" height="480"></canvas></div>
+    <div class="tools">
+      <button class="chip on" data-size="3"><span class="dot" style="width:4px;height:4px"></span> Fine</button>
+      <button class="chip" data-size="7"><span class="dot" style="width:8px;height:8px"></span> Medium</button>
+      <button class="chip" data-size="14"><span class="dot" style="width:13px;height:13px"></span> Thick</button>
+      <button class="chip" id="eraserBtn">🩹 Eraser</button>
+    </div>
+    <div class="tools">
+      <button class="chip" id="undoBtn">↶ Undo</button>
+      <button class="chip" id="clearBtn">🗑 Clear</button>
+      <span class="spacer"></span>
+      <button class="chip" id="tallerBtn">↕ More paper</button>
+    </div>
+  </section>
+
+  <!-- TYPE -->
+  <section id="typePane" class="hidden">
+    <textarea id="noteText" placeholder="Write him something sweet…"></textarea>
+    <label class="row">Font
+      <select id="fontSel">
+        <option value="Patrick Hand">Handwritten</option>
+        <option value="Caveat">Cursive</option>
+        <option value="Georgia">Serif</option>
+        <option value="Helvetica">Clean</option>
+        <option value="Courier New">Typewriter</option>
+      </select>
+    </label>
+    <label class="row">Size <input type="range" id="fontSize" min="18" max="72" value="34"></label>
+    <label class="row">Align
+      <select id="alignSel"><option value="left">Left</option><option value="center">Center</option></select>
+    </label>
+  </section>
+
+  <label class="row"><input type="checkbox" id="addHeader" checked> Add “from me” + date at the top</label>
+
+  <h2>What will print</h2>
+  <div class="preview-wrap"><canvas id="preview" width="384" height="100"></canvas></div>
+
+  <button class="send" id="sendBtn">Send to his printer ♥</button>
+  <div class="status" id="status"></div>
+  <div style="text-align:center"><button class="linkbtn hidden" id="resendBtn">Resend last note</button></div>
+</main>
+
+<dialog id="settings">
+  <h3 style="margin:0 0 4px">Settings</h3>
+  <p class="small">These must match the printer's firmware.</p>
+  <label for="topicIn">Secret topic</label>
+  <input type="text" id="topicIn" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="linkbtn" id="genTopic">Generate a new random topic</button>
+  <p class="small">Treat this like a password — anyone with it can print to the printer. Copy it into <code>NTFY_TOPIC</code> in the firmware.</p>
+  <label for="nameIn">Your name (printed at the top)</label>
+  <input type="text" id="nameIn" placeholder="e.g. your nickname">
+  <label for="serverIn">Relay server</label>
+  <input type="text" id="serverIn" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row2">
+    <button class="chip" id="cancelSettings">Cancel</button>
+    <button class="chip on" id="saveSettings">Save</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const W = 384;                         // printer dots per line (58 mm paper)
+  const $ = id => document.getElementById(id);
+
+  // ---------- settings (stored on this phone only) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('lp_' + k); return v === null ? d : v; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('lp_' + k, v); } catch {} }
+  };
+  function randomTopic() {
+    const a = new Uint8Array(15); crypto.getRandomValues(a);
+    return 'lp-' + Array.from(a, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+  }
+  const settings = {
+    topic: store.get('topic', ''),
+    name: store.get('name', ''),
+    server: store.get('server', 'https://ntfy.sh'),
+  };
+
+  // ---------- tabs ----------
+  let mode = 'draw';
+  function setMode(m) {
+    mode = m;
+    $('tabDraw').classList.toggle('on', m === 'draw');
+    $('tabType').classList.toggle('on', m === 'type');
+    $('drawPane').classList.toggle('hidden', m !== 'draw');
+    $('typePane').classList.toggle('hidden', m !== 'type');
+    schedulePreview();
+  }
+  $('tabDraw').onclick = () => setMode('draw');
+  $('tabType').onclick = () => setMode('type');
+
+  // ---------- drawing ----------
+  const dc = $('drawCanvas'), dctx = dc.getContext('2d');
+  let brush = 3, erasing = false, drawingNow = false, last = null;
+  const history = [];
+  function fillWhite(ctx, c) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+  fillWhite(dctx, dc);
+
+  document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => {
+    brush = +b.dataset.size; erasing = false;
+    document.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('on', x === b));
+    $('eraserBtn').classList.remove('on');
+  });
+  $('eraserBtn').onclick = () => { erasing = !erasing; $('eraserBtn').classList.toggle('on', erasing); };
+
+  function pos(e) {
+    const r = dc.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * dc.width / r.width, y: (e.clientY - r.top) * dc.height / r.height };
+  }
+  function stroke(a, b) {
+    dctx.strokeStyle = erasing ? '#fff' : '#000';
+    dctx.fillStyle = dctx.strokeStyle;
+    const w = erasing ? brush * 3 : brush;
+    dctx.lineWidth = w; dctx.lineCap = 'round'; dctx.lineJoin = 'round';
+    dctx.beginPath(); dctx.moveTo(a.x, a.y); dctx.lineTo(b.x, b.y); dctx.stroke();
+  }
+  dc.addEventListener('pointerdown', e => {
+    e.preventDefault(); dc.setPointerCapture(e.pointerId);
+    history.push(dctx.getImageData(0, 0, dc.width, dc.height));
+    if (history.length > 30) history.shift();
+    drawingNow = true; last = pos(e); stroke(last, last);
+  });
+  dc.addEventListener('pointermove', e => {
+    if (!drawingNow) return;
+    const p = pos(e); stroke(last, p); last = p; schedulePreview();
+  });
+  const end = () => { if (drawingNow) { drawingNow = false; schedulePreview(); } };
+  dc.addEventListener('pointerup', end); dc.addEventListener('pointercancel', end);
+
+  $('undoBtn').onclick = () => {
+    const img = history.pop(); if (!img) return;
+    if (img.height !== dc.height) { dc.height = img.height; }
+    dctx.putImageData(img, 0, 0); schedulePreview();
+  };
+  $('clearBtn').onclick = () => {
+    history.push(dctx.getImageData(0, 0, dc.width, dc.height));
+    fillWhite(dctx, dc); schedulePreview();
+  };
+  $('tallerBtn').onclick = () => {
+    if (dc.height >= 1600) return;
+    const img = dctx.getImageData(0, 0, dc.width, dc.height);
+    history.push(img);
+    dc.height = dc.height + 240; fillWhite(dctx, dc); dctx.putImageData(img, 0, 0); schedulePreview();
+  };
+
+  // ---------- compose the final 384px-wide image ----------
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    for (const para of text.split('\n')) {
+      if (!para.trim()) { out.push(''); continue; }
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        const test = line ? line + ' ' + word : word;
+        if (ctx.measureText(test).width <= maxW) { line = test; continue; }
+        if (line) out.push(line);
+        // break very long words
+        let w = word;
+        while (ctx.measureText(w).width > maxW) {
+          let i = w.length; while (i > 1 && ctx.measureText(w.slice(0, i)).width > maxW) i--;
+          out.push(w.slice(0, i)); w = w.slice(i);
+        }
+        line = w;
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  function lastInkRow(ctx, w, h) {
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let y = h - 1; y >= 0; y--)
+      for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i] < 128) return y; }
+    return -1;
+  }
+
+  function compose() {
+    const pad = 14;
+    const parts = []; // {h, draw(ctx, y)}
+    if ($('addHeader').checked) {
+      const who = settings.name.trim();
+      const when = new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      parts.push({ h: 80, draw(ctx, y) {
+        ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.font = '600 30px Caveat, cursive';
+        ctx.fillText('♥ a note for nene ♥', W / 2, y + 4);
+        // same chunky font as the title: thin fonts don't show up on this printer
+        ctx.font = '700 27px Caveat, cursive';
+        ctx.fillText(who ? `from ${who} · ${when}` : when, W / 2, y + 39);
+        ctx.fillRect(pad, y + 74, W - pad * 2, 3);
+      }});
+    }
+    if (mode === 'type') {
+      const size = +$('fontSize').value, font = $('fontSel').value, align = $('alignSel').value;
+      const m = document.createElement('canvas').getContext('2d');
+      m.font = `${size}px "${font}"`;
+      const lines = wrapLines(m, $('noteText').value || '', W - pad * 2);
+      const lh = Math.round(size * 1.25);
+      parts.push({ h: lines.length * lh + pad * 2, draw(ctx, y) {
+        ctx.fillStyle = '#000'; ctx.font = `${size}px "${font}"`; ctx.textBaseline = 'top';
+        ctx.textAlign = align;
+        const x = align === 'center' ? W / 2 : pad;
+        lines.forEach((l, i) => ctx.fillText(l, x, y + pad + i * lh));
+      }});
+    } else {
+      // trim empty space at the bottom of the drawing
+      const ink = lastInkRow(dctx, dc.width, dc.height);
+      const h = ink < 0 ? 0 : Math.min(dc.height, ink + 12);
+      if (h) parts.push({ h, draw(ctx, y) { ctx.drawImage(dc, 0, 0, dc.width, h, 0, y, W, h); } });
+    }
+    const total = Math.max(40, parts.reduce((s, p) => s + p.h, 0) + 10);
+    const c = document.createElement('canvas'); c.width = W; c.height = total;
+    const ctx = c.getContext('2d'); fillWhite(ctx, c);
+    let y = 0; for (const p of parts) { p.draw(ctx, y); y += p.h; }
+    return c;
+  }
+
+  // Convert to 1-bit and pack: "LP01" | width u16 LE | height u16 LE | rows (MSB first, 1 = black)
+  function pack(c) {
+    const w = c.width, h = c.height, bpr = Math.ceil(w / 8);
+    const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    const buf = new Uint8Array(8 + bpr * h);
+    buf.set([76, 80, 48, 49], 0);
+    buf[4] = w & 255; buf[5] = w >> 8; buf[6] = h & 255; buf[7] = h >> 8;
+    const black = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) {
+      const i = p * 4;
+      black[p] = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) < 140 ? 1 : 0;
+    }
+    // Thicken every line by 1 dot: the thermal printer drops dots on 1–2 px lines
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      const on = black[p] || (x > 0 && black[p - 1]) ||
+                 (y > 0 && (black[p - w] || (x > 0 && black[p - w - 1])));
+      if (on) buf[8 + y * bpr + (x >> 3)] |= 0x80 >> (x & 7);
+    }
+    return buf;
+  }
+
+  function renderPacket(buf, canvas) {
+    const w = buf[4] | buf[5] << 8, h = buf[6] | buf[7] << 8, bpr = Math.ceil(w / 8);
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d'), img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const on = buf[8 + y * bpr + (x >> 3)] & (0x80 >> (x & 7));
+      const i = (y * w + x) * 4, v = on ? 0 : 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  let current = null, pending = 0;
+  function schedulePreview() {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => { current = pack(compose()); renderPacket(current, $('preview')); });
+  }
+  ['noteText', 'fontSel', 'fontSize', 'alignSel', 'addHeader'].forEach(id => $(id).addEventListener('input', schedulePreview));
+  if (document.fonts) {
+    Promise.all(['Patrick Hand', 'Caveat'].map(f => document.fonts.load(`30px "${f}"`).catch(() => {})))
+      .then(schedulePreview);
+    document.fonts.addEventListener?.('loadingdone', schedulePreview);
+  }
+
+  // ---------- sending ----------
+  function setStatus(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = 'status ' + cls; }
+
+  function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+
+  async function send(buf) {
+    if (!settings.topic) { setStatus('Set your secret topic in ⚙️ first.', 'err'); openSettings(); return; }
+    const btn = $('sendBtn'); btn.disabled = true; setStatus('Sending…');
+    try {
+      const who = settings.name.trim() || 'someone who loves you';
+      const url = `${settings.server.replace(/\/+$/, '')}/${encodeURIComponent(settings.topic)}` +
+        `?filename=note.bin&message=${encodeURIComponent('New note from ' + who)}`;
+      const res = await fetch(url, { method: 'PUT', body: buf });
+      if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.trim());
+      setStatus('Sent! It should print in a few seconds ♥', 'ok');
+      store.set('last', b64(buf)); $('resendBtn').classList.remove('hidden');
+    } catch (e) {
+      setStatus('Could not send: ' + e.message, 'err');
+    } finally { btn.disabled = false; }
+  }
+
+  $('sendBtn').onclick = () => {
+    const empty = mode === 'type' ? !$('noteText').value.trim() : lastInkRow(dctx, dc.width, dc.height) < 0;
+    if (empty) { setStatus('Draw or write something first ✏️', 'err'); return; }
+    send(pack(compose()));
+  };
+  if (store.get('last', '')) $('resendBtn').classList.remove('hidden');
+  $('resendBtn').onclick = () => { const s = store.get('last', ''); if (s) send(unb64(s)); };
+
+  // ---------- settings dialog ----------
+  function openSettings() {
+    $('topicIn').value = settings.topic || randomTopic();
+    $('nameIn').value = settings.name; $('serverIn').value = settings.server;
+    $('settings').showModal();
+  }
+  $('settingsBtn').onclick = openSettings;
+  $('genTopic').onclick = () => { $('topicIn').value = randomTopic(); };
+  $('cancelSettings').onclick = () => $('settings').close();
+  $('saveSettings').onclick = () => {
+    settings.topic = $('topicIn').value.trim();
+    settings.name = $('nameIn').value.trim();
+    settings.server = $('serverIn').value.trim() || 'https://ntfy.sh';
+    store.set('topic', settings.topic); store.set('name', settings.name); store.set('server', settings.server);
+    $('settings').close(); schedulePreview();
+  };
+
+  schedulePreview();
+  if (!settings.topic) setTimeout(openSettings, 300);
+})();
+</script>
+</body>
+</html>
