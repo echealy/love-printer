@@ -64,6 +64,10 @@
   .small { font-size: 12px; color: var(--muted); }
   .row2 { display: flex; gap: 8px; margin-top: 16px; }
   .row2 button { flex: 1; }
+  .recips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .prow { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .prow input { width: 100%; }
+  .prow .x { grid-row: span 2; align-self: center; border: 0; background: none; font-size: 18px; color: var(--muted); cursor: pointer; }
   .linkbtn { background: none; border: 0; color: var(--accent); font-size: 13px; padding: 4px 0; cursor: pointer; }
 </style>
 </head>
@@ -98,7 +102,7 @@
 
   <!-- TYPE -->
   <section id="typePane" class="hidden">
-    <textarea id="noteText" placeholder="Write him something sweet…"></textarea>
+    <textarea id="noteText" placeholder="Write something sweet…"></textarea>
     <label class="row">Font
       <select id="fontSel">
         <option value="MyHand2" selected>Emily's Handwriting</option>
@@ -117,10 +121,14 @@
 
   <label class="row"><input type="checkbox" id="addHeader" checked> Add header + date</label>
 
+  <h2>Send to</h2>
+  <div class="recips" id="recips"></div>
+
   <h2>What will print</h2>
   <div class="preview-wrap"><canvas id="preview" width="384" height="100"></canvas></div>
+  <p class="small hidden" id="multiNote" style="text-align:center;margin:6px 0 0">Each printer gets its own name at the top.</p>
 
-  <button class="send" id="sendBtn">Send to his printer ♥</button>
+  <button class="send" id="sendBtn">Send ♥</button>
   <div class="status" id="status"></div>
   <div style="text-align:center"><button class="linkbtn hidden" id="resendBtn">Resend last note</button></div>
 </main>
@@ -128,10 +136,10 @@
 <dialog id="settings">
   <h3 style="margin:0 0 4px">Settings</h3>
   <p class="small">These must match the printer's firmware.</p>
-  <label for="topicIn">Secret topic</label>
-  <input type="text" id="topicIn" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <button class="linkbtn" id="genTopic">Generate a new random topic</button>
-  <p class="small">Treat this like a password — anyone with it can print to the printer. Copy it into <code>NTFY_TOPIC</code> in the firmware.</p>
+  <label>Printers</label>
+  <p class="small" style="margin:0">The name prints at the top (“a note for <i>name</i>”). The address is the printer's secret topic — treat it like a password, anyone with it can print.</p>
+  <div id="printerList"></div>
+  <button class="linkbtn" id="addPrinter">+ Add a printer</button>
   <label for="nameIn">Your name (printed at the top)</label>
   <input type="text" id="nameIn" placeholder="e.g. your nickname">
   <label for="serverIn">Relay server</label>
@@ -157,10 +165,22 @@
     return 'lp-' + Array.from(a, b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   }
   const settings = {
-    topic: store.get('topic', ''),
     name: store.get('name', ''),
     server: store.get('server', 'https://ntfy.sh'),
   };
+  // Saved printers: [{ name, topic }]. The first version of the app stored a single topic.
+  let printers = [];
+  try { printers = JSON.parse(store.get('printers', '[]')); } catch {}
+  if (!printers.length && store.get('topic', '')) printers = [{ name: 'nene', topic: store.get('topic', '') }];
+  let selected = [];
+  try { selected = JSON.parse(store.get('sel', '[]')); } catch {}
+  function savePrinters() { store.set('printers', JSON.stringify(printers)); store.set('sel', JSON.stringify(selected)); }
+  function chosen() { return printers.filter(p => selected.includes(p.topic)); }
+  function fixSelection() {
+    selected = selected.filter(t => printers.some(p => p.topic === t));
+    if (!selected.length && printers.length) selected = [printers[0].topic];
+  }
+  fixSelection(); savePrinters();
 
   // ---------- tabs ----------
   let mode = 'draw';
@@ -259,7 +279,7 @@
     return -1;
   }
 
-  function compose() {
+  function compose(forName) {
     const pad = 14;
     const parts = []; // {h, draw(ctx, y)}
     if ($('addHeader').checked) {
@@ -268,7 +288,7 @@
       parts.push({ h: 80, draw(ctx, y) {
         ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
         ctx.font = '34px "MyHand2", Caveat, cursive';
-        ctx.fillText('♥ a note for nene ♥', W / 2, y + 4);
+        ctx.fillText(`♥ a note for ${forName || 'you'} ♥`, W / 2, y + 4);
         // date line, same handwriting as the title
         ctx.font = '26px "MyHand2", Caveat, cursive';
         ctx.fillText(who ? `from ${who} · ${when}` : when, W / 2, y + 39);
@@ -337,9 +357,10 @@
   let current = null, pending = 0;
   function schedulePreview() {
     cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(() => { current = pack(compose()); renderPacket(current, $('preview')); });
+    pending = requestAnimationFrame(() => { current = pack(compose(chosen()[0]?.name)); renderPacket(current, $('preview')); });
   }
   ['noteText', 'fontSel', 'fontSize', 'alignSel', 'addHeader'].forEach(id => $(id).addEventListener('input', schedulePreview));
+  $('addHeader').addEventListener('input', () => renderRecips());
   // the typing box shows the font that's picked
   function syncBoxFont() { $('noteText').style.fontFamily = `"${$('fontSel').value}", "Patrick Hand", cursive`; }
   $('fontSel').addEventListener('input', syncBoxFont); syncBoxFont();
@@ -355,49 +376,110 @@
   function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
   function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
 
-  async function send(buf) {
-    if (!settings.topic) { setStatus('Set your secret topic in ⚙️ first.', 'err'); openSettings(); return; }
+  async function sendOne(topic, buf) {
+    const who = settings.name.trim() || 'someone who loves you';
+    const url = `${settings.server.replace(/\/+$/, '')}/${encodeURIComponent(topic)}` +
+      `?filename=note.bin&message=${encodeURIComponent('New note from ' + who)}`;
+    const res = await fetch(url, { method: 'PUT', body: buf });
+    if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.trim());
+  }
+
+  // jobs: [{ name, topic, buf }]
+  async function sendAll(jobs) {
     const btn = $('sendBtn'); btn.disabled = true; setStatus('Sending…');
-    try {
-      const who = settings.name.trim() || 'someone who loves you';
-      const url = `${settings.server.replace(/\/+$/, '')}/${encodeURIComponent(settings.topic)}` +
-        `?filename=note.bin&message=${encodeURIComponent('New note from ' + who)}`;
-      const res = await fetch(url, { method: 'PUT', body: buf });
-      if (!res.ok) throw new Error(`${res.status} ${await res.text().catch(() => '')}`.trim());
-      setStatus('Sent! It should print in a few seconds ♥', 'ok');
-      store.set('last', b64(buf)); $('resendBtn').classList.remove('hidden');
-    } catch (e) {
-      setStatus('Could not send: ' + e.message, 'err');
-    } finally { btn.disabled = false; }
+    const failed = [];
+    for (const j of jobs) {
+      try { await sendOne(j.topic, j.buf); } catch (e) { failed.push(`${j.name} (${e.message})`); }
+    }
+    btn.disabled = false;
+    const ok = jobs.length - failed.length;
+    if (!failed.length) setStatus(jobs.length > 1 ? `Sent to ${jobs.length} printers ♥` : 'Sent! It should print in a few seconds ♥', 'ok');
+    else setStatus(`${ok ? `Sent to ${ok}, but c` : 'C'}ould not send to ${failed.join(', ')}`, 'err');
+    if (ok) {
+      store.set('last', JSON.stringify(jobs.map(j => ({ name: j.name, topic: j.topic, b: b64(j.buf) }))));
+      $('resendBtn').classList.remove('hidden');
+    }
   }
 
   $('sendBtn').onclick = () => {
+    const to = chosen();
+    if (!to.length) { setStatus('Add a printer in ⚙️ first.', 'err'); openSettings(); return; }
     const empty = mode === 'type' ? !$('noteText').value.trim() : lastInkRow(dctx, dc.width, dc.height) < 0;
     if (empty) { setStatus('Draw or write something first ✏️', 'err'); return; }
-    send(pack(compose()));
+    sendAll(to.map(p => ({ name: p.name, topic: p.topic, buf: pack(compose(p.name)) })));
   };
   if (store.get('last', '')) $('resendBtn').classList.remove('hidden');
-  $('resendBtn').onclick = () => { const s = store.get('last', ''); if (s) send(unb64(s)); };
+  $('resendBtn').onclick = () => {
+    let last = [];
+    try { last = JSON.parse(store.get('last', '[]')); } catch {}   // older versions stored one image for the one printer
+    if (!Array.isArray(last)) last = [];
+    if (!last.length && printers[0]) { try { last = [{ name: printers[0].name, topic: printers[0].topic, b: store.get('last', '') }]; unb64(last[0].b); } catch { last = []; } }
+    if (last.length) sendAll(last.map(j => ({ name: j.name, topic: j.topic, buf: unb64(j.b) })));
+  };
+
+  // ---------- who to send to ----------
+  function renderRecips() {
+    const box = $('recips'); box.innerHTML = '';
+    if (!printers.length) { box.innerHTML = '<span class="small">No printers yet — add one in ⚙️</span>'; }
+    for (const p of printers) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (selected.includes(p.topic) ? ' on' : '');
+      b.textContent = (selected.includes(p.topic) ? '✓ ' : '') + p.name;
+      b.onclick = () => {
+        if (selected.includes(p.topic)) { if (selected.length > 1) selected = selected.filter(t => t !== p.topic); }
+        else selected.push(p.topic);
+        savePrinters(); renderRecips(); schedulePreview();
+      };
+      box.appendChild(b);
+    }
+    const n = chosen().length;
+    $('multiNote').classList.toggle('hidden', !(n > 1 && $('addHeader').checked));
+    $('sendBtn').textContent = n > 1 ? `Send to ${n} printers ♥` : n ? `Send to ${chosen()[0].name} ♥` : 'Send ♥';
+  }
 
   // ---------- settings dialog ----------
+  function printerRow(p) {
+    const row = document.createElement('div'); row.className = 'prow';
+    row.innerHTML = '<input type="text" class="pname" placeholder="Name, e.g. nene">' +
+      '<button class="x" title="Remove">✕</button>' +
+      '<input type="text" class="ptopic" placeholder="Printer address" autocomplete="off" autocapitalize="off" spellcheck="false">';
+    row.querySelector('.pname').value = p.name || '';
+    row.querySelector('.ptopic').value = p.topic || '';
+    row.querySelector('.x').onclick = () => {
+      if (!row.querySelector('.ptopic').value.trim() || confirm('Remove this printer?')) row.remove();
+    };
+    $('printerList').appendChild(row);
+  }
   function openSettings() {
-    $('topicIn').value = settings.topic || randomTopic();
+    $('printerList').innerHTML = '';
+    printers.forEach(printerRow);
+    if (!printers.length) printerRow({});
     $('nameIn').value = settings.name; $('serverIn').value = settings.server;
     $('settings').showModal();
   }
   $('settingsBtn').onclick = openSettings;
-  $('genTopic').onclick = () => { $('topicIn').value = randomTopic(); };
+  $('addPrinter').onclick = () => printerRow({ topic: randomTopic() });
   $('cancelSettings').onclick = () => $('settings').close();
   $('saveSettings').onclick = () => {
-    settings.topic = $('topicIn').value.trim();
+    const rows = [...$('printerList').querySelectorAll('.prow')];
+    const next = [];
+    rows.forEach((r, i) => {
+      const topic = r.querySelector('.ptopic').value.trim();
+      if (!topic || next.some(p => p.topic === topic)) return;
+      next.push({ name: r.querySelector('.pname').value.trim() || `Printer ${i + 1}`, topic });
+    });
+    const added = next.filter(p => !printers.some(o => o.topic === p.topic)).map(p => p.topic);
+    printers = next; selected = selected.concat(added.length && !selected.length ? added : []);
+    fixSelection(); savePrinters();
     settings.name = $('nameIn').value.trim();
     settings.server = $('serverIn').value.trim() || 'https://ntfy.sh';
-    store.set('topic', settings.topic); store.set('name', settings.name); store.set('server', settings.server);
-    $('settings').close(); schedulePreview();
+    store.set('name', settings.name); store.set('server', settings.server);
+    $('settings').close(); renderRecips(); schedulePreview();
   };
 
+  renderRecips();
   schedulePreview();
-  if (!settings.topic) setTimeout(openSettings, 300);
+  if (!printers.length) setTimeout(openSettings, 300);
 })();
 </script>
 </body>
