@@ -269,10 +269,10 @@
       const when = new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       parts.push({ h: 80, draw(ctx, y) {
         ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = '34px "MyHand", Caveat, cursive';
+        ctx.font = '34px "MyHand2", Caveat, cursive';
         ctx.fillText('♥ a note for nene ♥', W / 2, y + 4);
-        // same chunky font as the title: thin fonts don't show up on this printer
-        ctx.font = '26px "MyHand", Caveat, cursive';
+        // date line, same handwriting as the title
+        ctx.font = '26px "MyHand2", Caveat, cursive';
         ctx.fillText(who ? `from ${who} · ${when}` : when, W / 2, y + 39);
         ctx.fillRect(pad, y + 74, W - pad * 2, 3);
       }});
