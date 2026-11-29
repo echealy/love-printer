@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
+  /* Her own handwriting (made with Calligraphr). Missing characters fall back to the next font listed. */
+  @font-face { font-family: "MyHand"; src: url("Emily_handwritten_font-Regular.ttf") format("truetype"); font-display: swap; }
   :root {
     --bg: #fff4f4; --card: #ffffff; --ink: #2b1d22; --muted: #8a6f78;
     --accent: #e8506f; --accent-soft: #ffd9e1; --line: #f0d3da;
@@ -38,7 +40,7 @@
   .dot { display: inline-block; background: var(--ink); border-radius: 50%; vertical-align: middle; }
   .spacer { flex: 1; }
   textarea { width: 100%; min-height: 180px; border: 1px solid var(--line); border-radius: 12px;
-    padding: 12px; font: 20px/1.35 "Patrick Hand", cursive; resize: vertical; background: #fff; color: var(--ink); }
+    padding: 12px; font: 22px/1.35 "MyHand", "Patrick Hand", cursive; resize: vertical; background: #fff; color: var(--ink); }
   label.row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); margin: 8px 0; }
   label.row input[type=range] { flex: 1; accent-color: var(--accent); }
   select, input[type=text] { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
@@ -99,6 +101,7 @@
     <textarea id="noteText" placeholder="Write him something sweet…"></textarea>
     <label class="row">Font
       <select id="fontSel">
+        <option value="MyHand" selected>My handwriting</option>
         <option value="Patrick Hand">Handwritten</option>
         <option value="Caveat">Cursive</option>
         <option value="Georgia">Serif</option>
@@ -264,10 +267,10 @@
       const when = new Date().toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       parts.push({ h: 80, draw(ctx, y) {
         ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = '600 30px Caveat, cursive';
+        ctx.font = '34px "MyHand", Caveat, cursive';
         ctx.fillText('♥ a note for nene ♥', W / 2, y + 4);
         // same chunky font as the title: thin fonts don't show up on this printer
-        ctx.font = '700 27px Caveat, cursive';
+        ctx.font = '26px "MyHand", Caveat, cursive';
         ctx.fillText(who ? `from ${who} · ${when}` : when, W / 2, y + 39);
         ctx.fillRect(pad, y + 74, W - pad * 2, 3);
       }});
@@ -275,11 +278,11 @@
     if (mode === 'type') {
       const size = +$('fontSize').value, font = $('fontSel').value, align = $('alignSel').value;
       const m = document.createElement('canvas').getContext('2d');
-      m.font = `${size}px "${font}"`;
+      m.font = `${size}px "${font}", "Patrick Hand"`;
       const lines = wrapLines(m, $('noteText').value || '', W - pad * 2);
       const lh = Math.round(size * 1.25);
       parts.push({ h: lines.length * lh + pad * 2, draw(ctx, y) {
-        ctx.fillStyle = '#000'; ctx.font = `${size}px "${font}"`; ctx.textBaseline = 'top';
+        ctx.fillStyle = '#000'; ctx.font = `${size}px "${font}", "Patrick Hand"`; ctx.textBaseline = 'top';
         ctx.textAlign = align;
         const x = align === 'center' ? W / 2 : pad;
         lines.forEach((l, i) => ctx.fillText(l, x, y + pad + i * lh));
@@ -338,7 +341,7 @@
   }
   ['noteText', 'fontSel', 'fontSize', 'alignSel', 'addHeader'].forEach(id => $(id).addEventListener('input', schedulePreview));
   if (document.fonts) {
-    Promise.all(['Patrick Hand', 'Caveat'].map(f => document.fonts.load(`30px "${f}"`).catch(() => {})))
+    Promise.all(['MyHand', 'Patrick Hand', 'Caveat'].map(f => document.fonts.load(`30px "${f}"`).catch(() => {})))
       .then(schedulePreview);
     document.fonts.addEventListener?.('loadingdone', schedulePreview);
   }
