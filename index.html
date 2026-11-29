@@ -342,6 +342,9 @@
     pending = requestAnimationFrame(() => { current = pack(compose()); renderPacket(current, $('preview')); });
   }
   ['noteText', 'fontSel', 'fontSize', 'alignSel', 'addHeader'].forEach(id => $(id).addEventListener('input', schedulePreview));
+  // the typing box shows the font that's picked
+  function syncBoxFont() { $('noteText').style.fontFamily = `"${$('fontSel').value}", "Patrick Hand", cursive`; }
+  $('fontSel').addEventListener('input', syncBoxFont); syncBoxFont();
   if (document.fonts) {
     Promise.all(['MyHand', 'MyHand2', 'Patrick Hand', 'Caveat'].map(f => document.fonts.load(`30px "${f}"`).catch(() => {})))
       .then(schedulePreview);
